@@ -10,7 +10,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.routers import ROUTERS
+from app.services import workflow
 from app.store import store
+
+# 为历史巡检报告补建确认轮次与兼容凭据（空值按 0 兼容，原轮次保留）。
+workflow.migrate_legacy()
 
 app = FastAPI(title="航标巡检调度中心", version="1.0.0")
 

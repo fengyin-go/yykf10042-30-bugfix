@@ -48,6 +48,19 @@ class BaseModuleService:
         with store.edit(self.MODULE):
             return self._create_entry(values)
 
+    def update_entry(
+        self, entry_id: int, values: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, list[str]]:
+        """通用字段更新；需要轮次/凭据等领域副作用的模块可覆盖为动作引擎。"""
+        with store.edit(self.MODULE):
+            entry = store.find(self.MODULE, entry_id)
+            if entry is None:
+                return None, [f"{self.ENTITY} {entry_id} 不存在或已归档"]
+            for key, value in (values or {}).items():
+                if key != "id":
+                    entry[key] = value
+            return entry, []
+
     def _create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
         missing = [
             field for field in self.REQUIRED_FIELDS
@@ -64,7 +77,14 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self,
+        entry_id: int,
+        action: str,
+        *,
+        values: dict[str, Any] | None = None,
+        remark: str | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         with store.edit(self.MODULE):
             return self._run_action(entry_id, action)
 

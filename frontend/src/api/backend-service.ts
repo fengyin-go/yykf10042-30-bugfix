@@ -1,6 +1,6 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type { ActionResult, EntryRow, OverviewResult, PageResult, WorkflowSnapshot } from '@/data/types'
 
 export { moduleMeta }
 
@@ -38,11 +38,35 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  values: Record<string, unknown> = {},
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, values }),
   })
+  return await response.json()
+}
+
+export async function getWorkflowSnapshot(): Promise<WorkflowSnapshot> {
+  const response = await request('/api/workflow/snapshot')
+  if (!response.ok) throw new Error('调查清单读取失败')
+  return (await response.json()) as WorkflowSnapshot
+}
+
+export async function getInspectionRounds(id: number): Promise<{
+  entry: EntryRow
+  rounds: Record<string, unknown>[]
+  credentials: Record<string, unknown>[]
+  todos: Record<string, unknown>[]
+}> {
+  const response = await request(`/api/workflow/inspection/${id}/rounds`)
+  if (!response.ok) throw new Error('报告轮次读取失败')
+  return await response.json()
+}
+
+export async function getFaultInvestigation(id: number): Promise<Record<string, unknown>> {
+  const response = await request(`/api/workflow/fault/${id}/investigation`)
+  if (!response.ok) throw new Error('故障调查状态读取失败')
   return await response.json()
 }
 

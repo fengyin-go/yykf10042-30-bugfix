@@ -10,6 +10,7 @@ from app.services.crew import CrewService
 from app.services.inspection import InspectionService
 from app.services.maintenance import MaintenanceService
 from app.services.fault import FaultService
+from app.services.investigation import InvestigationService
 from app.services.sparepart import SparepartService
 from app.services.weather import WeatherService
 from app.services.vessel import VesselService
@@ -32,6 +33,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "inspection": InspectionService(),
     "maintenance": MaintenanceService(),
     "fault": FaultService(),
+    "investigation": InvestigationService(),
     "sparepart": SparepartService(),
     "weather": WeatherService(),
     "vessel": VesselService(),

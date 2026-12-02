@@ -21,6 +21,15 @@ def require_service(module: str):
     return service
 
 
+def _merged_values(payload: EntryPayload | ActionPayload) -> dict[str, Any]:
+    """合并 ``values`` 与请求体顶层扩展字段，兼容不同调用方的传参习惯。"""
+    merged: dict[str, Any] = dict(getattr(payload, "values", None) or {})
+    extras = getattr(payload, "model_extra", None) or {}
+    for key, value in extras.items():
+        merged.setdefault(key, value)
+    return merged
+
+
 @router.get("/{module}", response_model=PageResult[dict])
 def list_entries(
     module: str,
@@ -85,14 +94,45 @@ def get_entry(module: str, entry_id: int) -> dict[str, Any]:
 @router.post("/{module}", response_model=ActionResult)
 def create_entry(module: str, payload: EntryPayload) -> ActionResult:
     service = require_service(module)
-    entry, missing = service.create_entry(payload.values)
+    values = _merged_values(payload)
+    entry, missing = service.create_entry(values)
     if missing:
         return ActionResult(ok=False, message=f"缺少必填字段：{'、'.join(missing)}")
     return ActionResult(ok=True, message=f"{service.ENTITY}已登记", entry=entry)
 
 
+@router.put("/{module}/{entry_id}", response_model=ActionResult)
+def update_entry(module: str, entry_id: int, payload: EntryPayload) -> ActionResult:
+    service = require_service(module)
+    values = _merged_values(payload)
+    result = service.update_entry(entry_id, values)
+    if len(result) == 3:  # 巡检报告更正走轮次引擎，返回 (entry, message, ok)
+        entry, message, ok = result
+        return ActionResult(ok=ok, message=message, entry=entry)
+    entry, errors = result
+    if entry is None:
+        return ActionResult(ok=False, message="；".join(errors or ["记录不存在"]))
+    return ActionResult(ok=True, message=f"{service.ENTITY}已更新", entry=entry)
+
+
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
-    return ActionResult(ok=entry is not None, message=message, entry=entry)
+    values = _merged_values(payload)
+    # 顶层声明的便捷字段也并入动作参数，引擎按同一套键名识别。
+    if payload.credential_id and not values.get("credential_id"):
+        values["credential_id"] = payload.credential_id
+    if payload.idempotency_key and not values.get("idempotency_key"):
+        values["idempotency_key"] = payload.idempotency_key
+    result = service.run_action(
+        entry_id,
+        payload.action.strip(),
+        values=values,
+        remark=payload.remark,
+    )
+    if len(result) == 3:
+        entry, message, ok = result
+    else:  # 其余模块的服务仍返回 (entry, message)
+        entry, message = result
+        ok = entry is not None
+    return ActionResult(ok=ok, message=message, entry=entry)
